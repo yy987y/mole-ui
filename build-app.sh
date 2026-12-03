@@ -258,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
         let cmd = """
-        export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+        export PATH="$HOME/.local/bin:$HOME/.config/mole:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
         NODE_BIN="$(command -v node || echo /usr/local/bin/node)"
         mkdir -p "$HOME/Library/Logs"
         cd "\(projectDir)" && nohup "$NODE_BIN" "\(projectDir)/server.mjs" >> "$HOME/Library/Logs/mole-ui.log" 2>&1 </dev/null &

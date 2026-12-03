@@ -78,15 +78,56 @@ let lastCleanResult = null;
 let cachedApps = null;
 let cachedAppsAt = 0;
 
-function resolveBin(candidates, fallback) {
-  for (const c of candidates) {
-    if (fs.existsSync(c)) return c;
+function isExecutable(p) {
+  try {
+    fs.accessSync(p, fs.constants.X_OK);
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
   }
-  return fallback;
 }
 
-const MO_BIN = resolveBin(['/opt/homebrew/bin/mo', '/usr/local/bin/mo'], 'mo');
-const PYTHON3_BIN = resolveBin(['/opt/homebrew/bin/python3', '/usr/bin/python3', '/usr/local/bin/python3'], 'python3');
+function findInDirs(name, dirs) {
+  for (const dir of dirs) {
+    if (!dir) continue;
+    const full = path.join(dir, name);
+    if (isExecutable(full)) return full;
+  }
+  return null;
+}
+
+// 从 Finder / Dock 启动的 .app 继承不到终端里的 PATH，
+// 拿到的通常只有 /usr/bin:/bin:/usr/sbin:/sbin。
+// 而 Mole 官方安装脚本把 mo 放在 ~/.local/bin（真身是 ~/.config/mole/mole），
+// 所以必须显式搜索这些目录，否则 spawn('mo') 必然报 ENOENT。
+const EXTRA_BIN_DIRS = [
+  path.join(HOME, '.local', 'bin'),
+  path.join(HOME, 'bin'),
+  path.join(MOLE_CONFIG_DIR),
+  '/opt/homebrew/bin',
+  '/usr/local/bin',
+];
+
+function resolveMoleBin() {
+  const dirs = [
+    ...EXTRA_BIN_DIRS,
+    ...(process.env.PATH || '').split(path.delimiter).filter(Boolean),
+  ];
+  // 优先 `mo`（官方别名），退而使用 `mole`（同一个脚本，参数完全一致）
+  return findInDirs('mo', dirs) || findInDirs('mole', dirs) || 'mo';
+}
+
+let cachedMoleBin = null;
+function moleBin() {
+  // 缓存结果，但文件被删/重装后自动重新解析，无需重启服务
+  if (cachedMoleBin && isExecutable(cachedMoleBin)) return cachedMoleBin;
+  cachedMoleBin = resolveMoleBin();
+  return cachedMoleBin;
+}
+
+const MO_BIN = moleBin();
+const PYTHON3_BIN =
+  findInDirs('python3', ['/opt/homebrew/bin', '/usr/bin', '/usr/local/bin']) || 'python3';
 
 function stripAnsi(str = '') {
   return str
@@ -359,7 +400,7 @@ async function getDiskInfo() {
 
 async function getMoleVersion() {
   try {
-    const { stdout } = await execFileAsync(MO_BIN, ['--version'], { timeout: 5000 });
+    const { stdout } = await execFileAsync(moleBin(), ['--version'], { timeout: 5000 });
     const clean = stripAnsi(stdout).trim();
     const verMatch = clean.match(/Mole version\s+([^\n]+)/i);
     const osMatch = clean.match(/macOS:\s+([^\n]+)/i);
@@ -375,7 +416,7 @@ async function getMoleVersion() {
 
 async function getHistory() {
   try {
-    const { stdout } = await execFileAsync(MO_BIN, ['history', '--json'], { timeout: 8000 });
+    const { stdout } = await execFileAsync(moleBin(), ['history', '--json'], { timeout: 8000 });
     const parsed = JSON.parse(stdout);
     const sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
     const realCleans = sessions.filter((s) => s.command === 'clean');
@@ -401,7 +442,7 @@ async function listInstalledApps(forceRefresh = false) {
     return cachedApps;
   }
   try {
-    const { stdout } = await execFileAsync(MO_BIN, ['uninstall', '--list'], { timeout: 25000 });
+    const { stdout } = await execFileAsync(moleBin(), ['uninstall', '--list'], { timeout: 25000 });
     const parsed = JSON.parse(stdout);
     if (Array.isArray(parsed)) {
       const apps = parsed
@@ -703,18 +744,27 @@ async function startBackgroundTask({ mode, app = '', appLabel = '' }) {
     ...process.env,
     NO_COLOR: '1',
     TERM: 'dumb',
-    PATH: `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH || ''}`,
+    PATH: [...new Set([
+      ...EXTRA_BIN_DIRS,
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/usr/bin',
+      '/bin',
+      '/usr/sbin',
+      '/sbin',
+      ...(process.env.PATH || '').split(path.delimiter),
+    ])].filter(Boolean).join(path.delimiter),
   };
 
   let child;
   if (spec.usePtyUninstall) {
-    child = spawn(PYTHON3_BIN, ['-u', '-c', PTY_UNINSTALL_PY, MO_BIN, ...spec.args], {
+    child = spawn(PYTHON3_BIN, ['-u', '-c', PTY_UNINSTALL_PY, moleBin(), ...spec.args], {
       detached: true,
       env: baseEnv,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
   } else {
-    child = spawn(MO_BIN, spec.args, {
+    child = spawn(moleBin(), spec.args, {
       detached: true,
       env: baseEnv,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -780,10 +830,14 @@ async function startBackgroundTask({ mode, app = '', appLabel = '' }) {
   child.stderr.on('data', handleChunk);
 
   child.on('error', (err) => {
-    pushLine(`启动失败：${err.message}`);
+    const message =
+      err.code === 'ENOENT'
+        ? `找不到 mo 命令（Mole 未安装，或安装在非标准目录：${MO_BIN}）。请先安装 Mole，或把 mo 链接到 ~/.local/bin、/opt/homebrew/bin 后重启本应用。`
+        : err.message;
+    pushLine(`启动失败：${message}`);
     task.status = 'error';
     task.endedAt = Date.now();
-    task.result = { error: err.message };
+    task.result = { error: message };
   });
 
   child.on('close', async (code) => {
