@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mole 清理助手 · 轻松释放 Mac 空间</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 左侧毛玻璃导航栏 -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">M</div>
+        <div>
+          <div class="brand-name">Mole 清理助手</div>
+          <div class="brand-sub" id="moleVersionText">正在连接 Mole…</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="主导航">
+        <button class="nav-item active" data-view="clean">
+          <span class="nav-icon">✨</span>
+          <span class="nav-text">智能清理</span>
+          <span class="nav-badge" id="navCleanBadge" hidden></span>
+        </button>
+        <button class="nav-item" data-view="optimize">
+          <span class="nav-icon">⚡️</span>
+          <span class="nav-text">系统提速</span>
+        </button>
+        <button class="nav-item" data-view="uninstall">
+          <span class="nav-icon">📦</span>
+          <span class="nav-text">安全卸载</span>
+        </button>
+        <button class="nav-item" data-view="history">
+          <span class="nav-icon">🛡️</span>
+          <span class="nav-text">记录与保护</span>
+        </button>
+      </nav>
+
+      <!-- 底部简洁安全承诺 -->
+      <div class="sidebar-footer">
+        <div class="safety-pill">
+          <span class="dot-green"></span>
+          <span>内置防误删保护已开启</span>
+        </div>
+        <p class="sidebar-tip">仅清理系统与软件缓存，不会触碰你的照片、文档和聊天记录。</p>
+      </div>
+    </aside>
+
+    <!-- 右侧主内容区 -->
+    <main class="main-area">
+      <!-- 顶部轻量磁盘状态条 -->
+      <header class="topbar">
+        <div class="disk-summary">
+          <div class="disk-summary-top">
+            <span class="disk-title">Macintosh HD 磁盘空间</span>
+            <span class="disk-status-pill" id="diskStatusPill">读取中…</span>
+          </div>
+          <div class="disk-bar-track">
+            <div class="disk-bar-fill" id="diskBarFill" style="width: 0%"></div>
+          </div>
+          <div class="disk-meta" id="diskMetaText">正在获取磁盘信息…</div>
+        </div>
+        <div class="topbar-stats">
+          <div class="mini-stat">
+            <span class="mini-stat-label">累计已释放</span>
+            <span class="mini-stat-value" id="totalFreedStat">0 B</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 视图 1：智能清理（核心渐进式披露界面） -->
+      <section class="view active" id="view-clean">
+        <!-- 第 1 层：默认首屏极简卡片 -->
+        <div class="hero-card" id="cleanHeroCard">
+          <div class="hero-orb-wrap">
+            <button class="hero-orb" id="heroOrbBtn" type="button" aria-label="开始智能扫描">
+              <div class="orb-ring orb-ring-outer"></div>
+              <div class="orb-ring orb-ring-inner"></div>
+              <div class="orb-core">
+                <span class="orb-eyebrow" id="orbEyebrow">智能体检</span>
+                <span class="orb-value" id="orbValue">开始扫描</span>
+                <span class="orb-sub" id="orbSub">安全预览，不会立即删除</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="hero-copy">
+            <h1 class="hero-title" id="heroTitle">给你的 Mac 做一次轻松体检</h1>
+            <p class="hero-desc" id="heroDesc">
+              点一下「开始扫描」，Mole 会先帮你找出所有可以安全清理的缓存和垃圾文件，确认后再决定是否清理。
+            </p>
+            <div class="hero-actions" id="heroActions">
+              <button class="btn btn-primary btn-lg" id="btnStartScan" type="button">
+                开始智能扫描
+              </button>
+              <button class="btn btn-success btn-lg" id="btnRunClean" type="button" hidden>
+                一键安全清理
+              </button>
+              <button class="btn btn-ghost" id="btnRescan" type="button" hidden>
+                重新扫描
+              </button>
+              <button class="btn btn-danger-soft" id="btnCancelTask" type="button" hidden>
+                停止
+              </button>
+            </div>
+            <div class="hero-footnote" id="heroFootnote">
+              安全提示：清理仅针对用户级缓存与临时文件，无需输入管理员密码。
+            </div>
+          </div>
+        </div>
+
+        <!-- 第 2 层入口：默认折叠的详情展开按钮 -->
+        <div class="disclosure-bar" id="detailsToggleWrap" hidden>
+          <button class="disclosure-toggle" id="btnToggleDetails" type="button" aria-expanded="false">
+            <span id="detailsToggleLabel">查看分类详情（看看具体要清理什么）</span>
+            <span class="chevron" id="detailsChevron">▾</span>
+          </button>
+        </div>
+
+        <!-- 第 2 层内容：中文白话分类卡片与条目级保护 -->
+        <div class="details-panel" id="detailsPanel" hidden>
+          <div class="details-header">
+            <div>
+              <h2>扫描结果分类</h2>
+              <p class="muted">点击任意卡片可展开具体大文件；如有不想清理的软件缓存，点击「保护它」即可永久跳过。</p>
+            </div>
+            <div class="details-meta" id="scanTimeLabel"></div>
+          </div>
+          <div class="category-grid" id="categoryGrid"></div>
+        </div>
+      </section>
+
+      <!-- 视图 2：系统提速（mo optimize） -->
+      <section class="view" id="view-optimize">
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h1>系统提速与维护</h1>
+              <p class="muted">当电脑感觉卡顿、图标显示错乱、搜索变慢或网页偶发打不开时，可以运行一次安全优化。</p>
+            </div>
+          </div>
+          <div class="feature-tips">
+            <div class="tip-box">
+              <strong>刷新网络与 DNS</strong>
+              <span>解决偶发网页打不开或域名解析变慢</span>
+            </div>
+            <div class="tip-box">
+              <strong>刷新图标与快速预览</strong>
+              <span>修复文件缩略图错乱或空白图标</span>
+            </div>
+            <div class="tip-box">
+              <strong>重建系统服务缓存</strong>
+              <span>让访达、右键菜单和系统响应更流畅</span>
+            </div>
+          </div>
+          <div class="action-row">
+            <button class="btn btn-primary" id="btnOptPreview" type="button">先体检看看（不修改系统）</button>
+            <button class="btn btn-success" id="btnOptRun" type="button">一键执行系统提速</button>
+          </div>
+          <div class="result-box" id="optimizeOutput" hidden></div>
+        </div>
+      </section>
+
+      <!-- 视图 3：安全卸载（mo uninstall） -->
+      <section class="view" id="view-uninstall">
+        <div class="section-card">
+          <div class="section-head row-between">
+            <div>
+              <h1>软件安全卸载</h1>
+              <p class="muted">普通把软件拖到废纸篓会留下很多隐藏配置和缓存；用 Mole 卸载会连同残留一起移入废纸篓，随时可恢复。</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btnRefreshApps" type="button">刷新列表</button>
+          </div>
+
+          <div class="search-bar">
+            <input type="search" id="appSearchInput" placeholder="搜索已安装的软件名称，例如：WeChat、Chrome、VLC…" />
+          </div>
+
+          <div class="app-list" id="appList">
+            <div class="empty-state">正在读取已安装软件…</div>
+          </div>
+
+          <div class="result-box" id="uninstallOutput" hidden></div>
+        </div>
+      </section>
+
+      <!-- 视图 4：清理记录与保护名单 -->
+      <section class="view" id="view-history">
+        <div class="two-col">
+          <div class="section-card">
+            <div class="section-head">
+              <h2>最近清理记录</h2>
+              <p class="muted">记录你每一次扫描和清理释放的空间。</p>
+            </div>
+            <div class="history-list" id="historyList">
+              <div class="empty-state">暂无记录</div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <h2>我的保护名单（白名单）</h2>
+              <p class="muted">加入保护名单的路径，每次清理都会被自动跳过。</p>
+            </div>
+            <div class="whitelist-add-row">
+              <input type="text" id="whitelistInput" placeholder="粘贴需要保护的文件夹路径（可选）" />
+              <button class="btn btn-primary btn-sm" id="btnAddWhitelist" type="button">添加保护</button>
+            </div>
+            <div class="whitelist-list" id="whitelistList">
+              <div class="empty-state">目前还没有自定义保护项，你可以在「智能清理 → 查看分类详情」里一键添加。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第 3 层：默认折叠的底层 Mole 实时日志抽屉 -->
+      <footer class="log-drawer" id="logDrawer">
+        <button class="log-drawer-toggle" id="btnToggleLog" type="button" aria-expanded="false">
+          <span>🔧 高级：查看底层 Mole 实时运行日志</span>
+          <span class="log-cmd-pill" id="activeCmdPill">就绪</span>
+        </button>
+        <div class="log-drawer-body" id="logDrawerBody" hidden>
+          <div class="log-toolbar">
+            <span class="muted">这里显示 Mole CLI 的真实输出，仅供好奇或排查问题时参考</span>
+            <button class="btn btn-ghost btn-xs" id="btnClearLog" type="button">清空日志</button>
+          </div>
+          <pre class="log-terminal" id="logTerminal">等待执行操作…</pre>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 安心二次确认弹窗 -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle">确认开始安全清理？</h3>
+      <p id="modalDesc" class="modal-desc"></p>
+      <div class="modal-bullets" id="modalBullets"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="btnModalCancel" type="button">再想想</button>
+        <button class="btn btn-success" id="btnModalConfirm" type="button">确认清理</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

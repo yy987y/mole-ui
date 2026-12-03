@@ -1,0 +1,9 @@
+{
+  "name": "mole-ui",
+  "version": "1.0.0",
+  "description": "面向小白用户的 macOS Mole CLI 渐进式披露可视化清理助手",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}
